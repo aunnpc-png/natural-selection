@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>자연선택 및 변이 모의실험</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for Data Visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Canvas Confetti -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Pretendard:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Pretendard', sans-serif;
+            background-color: #f8fafc;
+        }
+
+        .title-font {
+            font-family: 'Gowun Dodum', sans-serif;
+        }
+
+        /* Chocolate Item styling */
+        .chocolate-item {
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+            user-select: none;
+            cursor: pointer;
+        }
+
+        .chocolate-item:hover {
+            transform: scale(1.25) rotate(5deg);
+            z-index: 20;
+        }
+
+        .chocolate-item:active {
+            transform: scale(0.9);
+        }
+
+        /* Canvas simulation board styling */
+        #simulation-board {
+            transition: background-color 0.4s ease;
+            box-shadow: inset 0 0 20px rgba(0, 0, 0, 0.08);
+            position: relative;
+            overflow: hidden;
+            min-height: 420px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #f1f5f9;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8;
+        }
+    </style>
+</head>
+<body class="text-slate-800 min-h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-amber-600 via-orange-500 to-amber-700 text-white shadow-md sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center">
+            <div class="flex items-center space-x-3">
+                <div class="p-2 bg-white/10 rounded-lg backdrop-blur-md">
+                    <i class="fa-solid font-bold fa-dna text-2xl text-yellow-300"></i>
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold title-font tracking-wide">자연선택 과정 모의실험</h1>
+                    <p class="text-xs text-amber-100">통합과학 - 환경 변화와 생물다양성 & 생물의 진화</p>
+                </div>
+            </div>
+            <div class="flex items-center space-x-2 mt-2 sm:mt-0">
+                <button id="btn-guide-modal" class="px-3 py-1.5 bg-white/20 hover:bg-white/30 text-xs sm:text-sm font-medium rounded-lg transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-circle-question"></i> 탐구 가이드
+                </button>
+                <button id="btn-quiz-modal" class="px-3 py-1.5 bg-yellow-400 hover:bg-yellow-300 text-amber-950 font-semibold text-xs sm:text-sm rounded-lg shadow transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-graduation-cap"></i> 개념 확인 퀴즈
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-grow max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+        <!-- Left Column: Controls & Board (Lg: col-span-7) -->
+        <section class="lg:col-span-7 flex flex-col gap-5">
+
+            <!-- Control Panel Card -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-base font-bold text-slate-700 flex items-center gap-2">
+                        <i class="fa-solid fa-sliders text-amber-500"></i> 실험 환경 설정
+                    </h2>
+                    <span id="generation-badge" class="px-3 py-1 bg-amber-100 text-amber-800 text-xs font-bold rounded-full border border-amber-300">
+                        현재: 0 세대 (초기)
+                    </span>
+                </div>
+
+                <!-- Environment & Settings Grid -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                    <!-- Background Color Selection -->
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1.5">도화지 색상 (환경)</label>
+                        <div class="flex items-center space-x-2">
+                            <button class="bg-color-btn w-8 h-8 rounded-full border-2 border-amber-500 ring-2 ring-offset-1 ring-amber-400 transition" data-color="#fef08a" style="background-color: #fef08a;" title="노란색 도화지"></button>
+                            <button class="bg-color-btn w-8 h-8 rounded-full border-2 border-slate-300 transition" data-color="#bbf7d0" style="background-color: #bbf7d0;" title="초록색 도화지"></button>
+                            <button class="bg-color-btn w-8 h-8 rounded-full border-2 border-slate-300 transition" data-color="#fca5a5" style="background-color: #fca5a5;" title="빨간색 도화지"></button>
+                            <button class="bg-color-btn w-8 h-8 rounded-full border-2 border-slate-300 transition" data-color="#bfdbfe" style="background-color: #bfdbfe;" title="파란색 도화지"></button>
+                            <input type="color" id="custom-bg-picker" value="#fef08a" class="w-8 h-8 rounded-full cursor-pointer border border-slate-300 p-0 overflow-hidden" title="사용자 정의 색상">
+                        </div>
+                    </div>
+
+                    <!-- Initial Counts & Custom Add -->
+                    <div>
+                        <label class="block font-semibold text-slate-600 mb-1.5">기초 설정 및 초기화</label>
+                        <div class="flex items-center gap-2">
+                            <button id="btn-reset-sim" class="flex-1 py-1.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition border border-slate-300 flex items-center justify-center gap-1">
+                                <i class="fa-solid fa-rotate-left"></i> 실험 초기화
+                            </button>
+                            <button id="btn-add-random" class="py-1.5 px-3 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs transition border border-slate-300 flex items-center justify-center gap-1" title="무작위 초콜릿 개체 추가">
+                                <i class="fa-solid fa-plus"></i> 개체 추가
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                    <!-- Action Buttons for Simulation Loop -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btn-predation-timer" class="px-4 py-2 bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs sm:text-sm rounded-xl shadow transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-hand-pointer"></i> 1단계: 포식 시작 (5초)
+                        </button>
+                        <button id="btn-reproduce" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-dna"></i> 2단계: 번식 (남은수만큼 복제)
+                        </button>
+                        <button id="btn-mutate" class="px-4 py-2 bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs sm:text-sm rounded-xl shadow transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-wand-magic-sparkles"></i> 3단계: 돌연변이 발생
+                        </button>
+                    </div>
+
+                    <button id="btn-auto-step" class="px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold text-xs rounded-xl border border-amber-200 transition flex items-center gap-1">
+                        <i class="fa-solid fa-bolt"></i> 자동 1세대 진행
+                    </button>
+                </div>
+            </div>
+
+            <!-- Simulation Field / Canvas Area -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                <div class="flex justify-between items-center mb-2 px-1">
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-slate-700 text-sm"><i class="fa-solid fa-cookie text-amber-700"></i> 도화지 판 (생태계)</span>
+                        <span id="predation-status" class="hidden text-xs font-bold text-rose-600 animate-pulse bg-rose-50 px-2 py-0.5 rounded-full border border-rose-200">
+                            ⏱ 포식 중! 눈에 잘 띄는 초콜릿을 클릭하세요!
+                        </span>
+                    </div>
+                    <div class="text-xs text-slate-500">
+                        총 개체 수: <strong id="total-count-display" class="text-slate-800 text-sm font-bold">40</strong>개
+                        <span class="text-xs text-slate-400 ml-1">(개체수 제한 없음)</span>
+                    </div>
+                </div>
+
+                <!-- Interactive Board -->
+                <div id="simulation-board" class="w-full rounded-xl border-2 border-slate-300/80 p-4 flex flex-wrap content-start gap-2.5 items-center justify-around min-h-[380px] max-h-[500px] overflow-y-auto">
+                    <!-- Dynamic Chocolate elements will be rendered here -->
+                </div>
+
+                <!-- Notice Bar -->
+                <div class="mt-3 p-2.5 bg-amber-50 rounded-xl border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
+                    <i class="fa-solid fa-circle-info text-amber-600 mt-0.5"></i>
+                    <div>
+                        <strong>원칙 준수:</strong> 번식 시 살아남은 초콜릿 1개당 자손 1개가 <strong>추가</strong>되어 기존 초콜릿이 사라지지 않습니다. 돌연변이 발생 시에도 기존 개체를 유지한 채 새로운 변이 개체가 새로 출현합니다.
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- Right Column: Data Analysis & Analogies (Lg: col-span-5) -->
+        <section class="lg:col-span-5 flex flex-col gap-5">
+
+            <!-- Data Summary & Chart Card -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col gap-4">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-base font-bold text-slate-700 flex items-center gap-2">
+                        <i class="fa-chart-line fa-solid text-amber-500"></i> 세대별 개체수 및 비율 추이
+                    </h2>
+                    <div class="flex bg-slate-100 p-0.5 rounded-lg text-xs font-semibold">
+                        <button id="chart-type-line" class="px-2.5 py-1 bg-white text-slate-800 rounded-md shadow-sm">선 그래프</button>
+                        <button id="chart-type-bar" class="px-2.5 py-1 text-slate-500 hover:text-slate-800">막대 그래프</button>
+                    </div>
+                </div>
+
+                <!-- Chart Container -->
+                <div class="w-full h-48 relative">
+                    <canvas id="generationChart"></canvas>
+                </div>
+
+                <!-- Data Table -->
+                <div class="overflow-x-auto max-h-48 rounded-xl border border-slate-200">
+                    <table class="w-full text-xs text-center">
+                        <thead class="bg-slate-100 text-slate-600 font-bold sticky top-0">
+                            <tr>
+                                <th class="py-2 px-1 border-b">구분</th>
+                                <th class="py-2 px-1 border-b text-red-600"><i class="fa-solid fa-circle text-[10px]"></i> 빨간색</th>
+                                <th class="py-2 px-1 border-b text-yellow-600"><i class="fa-solid fa-circle text-[10px]"></i> 노란색</th>
+                                <th class="py-2 px-1 border-b text-emerald-600"><i class="fa-solid fa-circle text-[10px]"></i> 초록색</th>
+                                <th class="py-2 px-1 border-b text-blue-600"><i class="fa-solid fa-circle text-[10px]"></i> 파란색</th>
+                                <th class="py-2 px-1 border-b text-purple-600"><i class="fa-solid fa-circle text-[10px]"></i> 기타변이</th>
+                                <th class="py-2 px-1 border-b bg-slate-200">우세 색상</th>
+                            </tr>
+                        </thead>
+                        <tbody id="result-table-body" class="divide-y divide-slate-100">
+                            <!-- Generation Rows will be inserted here dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 교과서 요소 비유 매핑 카드 -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="text-base font-bold text-slate-700 mb-3 flex items-center gap-2">
+                    <i class="fa-solid fa-lightbulb text-amber-500"></i> 모의실험 요소 - 자연 현상 비유
+                </h2>
+                <div class="grid grid-cols-1 gap-2.5 text-xs">
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-cookie text-amber-700 mr-1.5"></i> 초콜릿 및 색상</span>
+                        <span class="text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">생물 개체 및 몸 색깔의 <strong>다양한 변이</strong></span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-square text-yellow-400 mr-1.5"></i> 도화지 색상</span>
+                        <span class="text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">생물이 서식하는 <strong>자연 서식 환경</strong></span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-hand-pointer text-rose-500 mr-1.5"></i> 손으로 초콜릿 집어내기</span>
+                        <span class="text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">포식자에게 <strong>피식(도태)되는 과정</strong></span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-copy text-emerald-600 mr-1.5"></i> 동일 색 초콜릿 추가</span>
+                        <span class="text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">생존 개체의 <strong>번식 및 자손 형성</strong></span>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between">
+                        <span class="font-bold text-slate-700"><i class="fa-solid fa-wand-magic-sparkles text-purple-600 mr-1.5"></i> 새로운 색 초콜릿 출현</span>
+                        <span class="text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200">유전적 <strong>돌연변이 발생</strong></span>
+                    </div>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <!-- Guide Modal -->
+    <div id="modal-guide" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white max-w-lg w-full rounded-2xl shadow-xl overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
+            <div class="bg-amber-600 px-5 py-4 text-white flex justify-between items-center">
+                <h3 class="font-bold text-base title-font flex items-center gap-2">
+                    <i class="fa-solid fa-book-open"></i> 자연선택 모의실험 탐구 가이드
+                </h3>
+                <button class="btn-close-modal text-white/80 hover:text-white text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5 text-xs sm:text-sm text-slate-600 space-y-3 overflow-y-auto">
+                <p class="font-semibold text-slate-800">이 실험은 환경 변화 및 변이에 따른 자연선택 과정을 알아보기 위한 탐구 활동입니다.</p>
+                <ol class="list-decimal pl-5 space-y-2">
+                    <li><strong>기본 설정:</strong> 노란색 도화지 위에 4가지 색깔(빨강, 노란, 초록, 파란)의 초콜릿이 10개씩(총 40개) 배치됩니다.</li>
+                    <li><strong>1단계 포식 (자연선택):</strong> 포식 버튼을 누르면 제한시간(5초) 동안 눈에 가장 잘 띄는 초콜릿을 포식자(사용자)가 집어냅니다. (환경에 불리한 개체 도태)</li>
+                    <li><strong>2단계 번식:</strong> 살아남은 각 색상의 초콜릿 개수만큼 <strong>동일한 색상의 초콜릿을 추가</strong>합니다. (기존 초콜릿은 사라지지 않음!)</li>
+                    <li><strong>3단계 돌연변이:</strong> 환경에 유리하거나 새로운 형질을 가진 돌연변이 개체가 새롭게 출현합니다.</li>
+                    <li><strong>반복 관찰:</strong> 수 세대를 거치면서 도화지 색상과 유사한 보호색을 띤 개체의 비율이 어떻게 증가하는지 확인합니다.</li>
+                </ol>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex justify-end">
+                <button class="btn-close-modal px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white font-bold rounded-xl text-xs transition">확인했습니다</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quiz Modal -->
+    <div id="modal-quiz" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white max-w-xl w-full rounded-2xl shadow-xl overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-yellow-500 to-amber-600 px-5 py-4 text-slate-900 flex justify-between items-center">
+                <h3 class="font-bold text-base title-font flex items-center gap-2">
+                    <i class="fa-solid fa-circle-question"></i> 교과서 개념 확인 퀴즈
+                </h3>
+                <button class="btn-close-modal text-slate-800 hover:text-black text-xl"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="p-5 text-xs sm:text-sm text-slate-700 space-y-4 overflow-y-auto">
+                
+                <!-- Q1 -->
+                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p class="font-bold text-slate-800 mb-2">Q1. 도화지 위에 여러 색깔의 초콜릿을 늘어놓는 것은 생물 집단의 무엇을 의미하는가?</p>
+                    <div class="space-y-1">
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q1" value="a"> A. 개체군의 서식지 이동</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q1" value="b"> B. 몸 색깔의 유전적 변이가 다양함</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q1" value="c"> C. 환경 오염으로 인한 무작위 폐사</label>
+                    </div>
+                </div>
+
+                <!-- Q2 -->
+                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p class="font-bold text-slate-800 mb-2">Q2. 살아남은 초콜릿 수만큼 똑같은 초콜릿을 추가하는 과정의 생물학적 의미는?</p>
+                    <div class="space-y-1">
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q2" value="a"> A. 살아남은 개체가 자손을 번식시키는 과정</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q2" value="b"> B. 포식자가 먹이를 저장하는 과정</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q2" value="c"> C. 새로운 종이 외부에서 유입되는 인구 이동</label>
+                    </div>
+                </div>
+
+                <!-- Q3 -->
+                <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200">
+                    <p class="font-bold text-slate-800 mb-2">Q3. 노란색 도화지 환경에서 지속적인 자연선택이 진행될 때의 결론은?</p>
+                    <div class="space-y-1">
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q3" value="a"> A. 눈에 잘 띄는 노란색 초콜릿이 가장 먼저 멸종한다.</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q3" value="b"> B. 생존에 유리한 노란색 초콜릿의 비율이 점점 증가한다.</label>
+                        <label class="flex items-center gap-2 cursor-pointer p-1.5 rounded hover:bg-white"><input type="radio" name="q3" value="c"> C. 초콜릿의 색상 비율은 영원히 변화하지 않는다.</label>
+                    </div>
+                </div>
+
+                <div id="quiz-result" class="hidden p-3 rounded-xl text-center font-bold text-sm"></div>
+            </div>
+            <div class="bg-slate-50 px-5 py-3 border-t border-slate-100 flex justify-between items-center">
+                <button id="btn-submit-quiz" class="px-4 py-2 bg-yellow-500 hover:bg-yellow-600 text-slate-900 font-bold rounded-xl text-xs transition">정답 제출하기</button>
+                <button class="btn-close-modal px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold rounded-xl text-xs transition">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="bg-slate-100 border-t border-slate-200 py-4 mt-6 text-center text-xs text-slate-500">
+        <p>고등학교 통합과학 | 탐구활동: 자연선택 과정에 대한 모의실험 대화형 시뮬레이션</p>
+    </footer>
+
+    <script>
+        // Core State
+        const CONFIG = {
+            colors: {
+                red: { name: '빨간색', hex: '#ef4444', text: '#white', class: 'bg-red-500' },
+                yellow: { name: '노란색', hex: '#eab308', text: '#black', class: 'bg-yellow-400' },
+                green: { name: '초록색', hex: '#22c55e', text: '#white', class: 'bg-emerald-500' },
+                blue: { name: '파란색', hex: '#3b82f6', text: '#white', class: 'bg-blue-500' },
+                purple: { name: '보라색(변이)', hex: '#a855f7', text: '#white', class: 'bg-purple-500' },
+                orange: { name: '주황색(변이)', hex: '#f97316', text: '#white', class: 'bg-orange-500' }
+            }
+        };
+
+        let state = {
+            generation: 0,
+            boardColor: '#fef08a', // default yellow background
+            chocolates: [], // List of { id, colorKey, hex }
+            history: [], // Generation record history
+            isPredating: false,
+            predationTimer: null,
+            predationTimeLeft: 0,
+            chartInstance: null,
+            chartType: 'line'
+        };
+
+        // DOM Element Cache
+        const dom = {
+            board: document.getElementById('simulation-board'),
+            genBadge: document.getElementById('generation-badge'),
+            totalCount: document.getElementById('total-count-display'),
+            tableBody: document.getElementById('result-table-body'),
+            customBgPicker: document.getElementById('custom-bg-picker'),
+            predationStatus: document.getElementById('predation-status'),
+            btnPredation: document.getElementById('btn-predation-timer'),
+            btnReproduce: document.getElementById('btn-reproduce'),
+            btnMutate: document.getElementById('btn-mutate'),
+            btnAutoStep: document.getElementById('btn-auto-step'),
+            btnReset: document.getElementById('btn-reset-sim'),
+            btnAddRandom: document.getElementById('btn-add-random'),
+            btnGuideModal: document.getElementById('btn-guide-modal'),
+            btnQuizModal: document.getElementById('btn-quiz-modal'),
+            modalGuide: document.getElementById('modal-guide'),
+            modalQuiz: document.getElementById('modal-quiz'),
+            btnSubmitQuiz: document.getElementById('btn-submit-quiz'),
+            quizResult: document.getElementById('quiz-result'),
+            chartTypeLine: document.getElementById('chart-type-line'),
+            chartTypeBar: document.getElementById('chart-type-bar')
+        };
+
+        // Web Audio API Sound Synthesizer for rich interaction
+        const SoundFX = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+            },
+            playEat() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(150, this.ctx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.1);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.1);
+            },
+            playPop() {
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(200, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.15, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.01, this.ctx.currentTime + 0.15);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.15);
+            }
+        };
+
+        // Init Application
+        window.addEventListener('DOMContentLoaded', () => {
+            initSimulation();
+            setupEventListeners();
+            initChart();
+        });
+
+        function initSimulation() {
+            state.generation = 0;
+            state.history = [];
+            state.chocolates = [];
+
+            // Default initial setup: 10 red, 10 yellow, 10 green, 10 blue
+            const initialKeys = ['red', 'yellow', 'green', 'blue'];
+            let idCounter = 1;
+            initialKeys.forEach(colorKey => {
+                for (let i = 0; i < 10; i++) {
+                    state.chocolates.push({
+                        id: idCounter++,
+                        colorKey: colorKey,
+                        hex: CONFIG.colors[colorKey].hex
+                    });
+                }
+            });
+
+            // Shuffle position visually
+            shuffleArray(state.chocolates);
+
+            recordGenerationHistory();
+            renderBoard();
+            updateUI();
+        }
+
+        function renderBoard() {
+            dom.board.style.backgroundColor = state.boardColor;
+            dom.board.innerHTML = '';
+
+            state.chocolates.forEach((choc, index) => {
+                const colorInfo = CONFIG.colors[choc.colorKey] || { hex: choc.hex, name: '변이' };
+                const el = document.createElement('div');
+                el.className = `chocolate-item relative flex items-center justify-center w-8 h-8 sm:w-10 sm:h-10 rounded-full shadow-md border-2 border-black/20 m-1 select-none`;
+                el.style.backgroundColor = colorInfo.hex;
+                el.dataset.id = choc.id;
+
+                // Chocolate pattern decoration
+                el.innerHTML = `
+                    <div class="w-3 h-3 sm:w-4 sm:h-4 rounded-full border border-white/40 bg-white/20"></div>
+                `;
+
+                // Click event for predation (Eating)
+                el.addEventListener('click', () => {
+                    eatChocolate(choc.id, el);
+                });
+
+                dom.board.appendChild(el);
+            });
+
+            dom.totalCount.textContent = state.chocolates.length;
+        }
+
+        function eatChocolate(id, element) {
+            const index = state.chocolates.findIndex(c => c.id === id);
+            if (index !== -1) {
+                // Play sound
+                SoundFX.playEat();
+
+                // Visual effect: shrink and fade out
+                element.style.transform = 'scale(0) rotate(180deg)';
+                element.style.opacity = '0';
+
+                setTimeout(() => {
+                    state.chocolates.splice(index, 1);
+                    renderBoard();
+                }, 150);
+            }
+        }
+
+        // CRITICAL REQUIREMENT: Reproduction must NOT delete existing chocolates.
+        // Doubles the existing population by adding identical clone offspring for every survivor.
+        function reproduce() {
+            if (state.chocolates.length === 0) {
+                alert('살아남은 초콜릿이 없습니다! 실험을 초기화해주세요.');
+                return;
+            }
+
+            SoundFX.playPop();
+
+            const currentMaxId = state.chocolates.reduce((max, c) => Math.max(max, c.id), 0);
+            let nextId = currentMaxId + 1;
+
+            // Clone existing survivors (Existing chocolates are KEPT, offspring are ADDED)
+            const offspring = state.chocolates.map(parent => ({
+                id: nextId++,
+                colorKey: parent.colorKey,
+                hex: parent.hex
+            }));
+
+            // Combine existing survivors + newly born offspring
+            state.chocolates = [...state.chocolates, ...offspring];
+            shuffleArray(state.chocolates);
+
+            state.generation++;
+            recordGenerationHistory();
+            renderBoard();
+            updateUI();
+
+            // Confetti effect if population grows healthily
+            if (state.chocolates.length > 0) {
+                confetti({
+                    particleCount: 25,
+                    spread: 60,
+                    origin: { y: 0.7 }
+                });
+            }
+        }
+
+        // CRITICAL REQUIREMENT: Mutation must NOT delete existing chocolates.
+        // Adds brand-new mutation individuals to the existing population.
+        function mutate() {
+            SoundFX.playPop();
+
+            const currentMaxId = state.chocolates.reduce((max, c) => Math.max(max, c.id), 0);
+            let nextId = currentMaxId + 1;
+
+            // Introduce 3 new yellow mutants or purple/orange unique mutants
+            const mutantKeys = ['yellow', 'purple', 'orange'];
+            const newMutants = [];
+
+            for (let i = 0; i < 3; i++) {
+                // Pick mutation color (favoring yellow matching the default environment or random novel)
+                const chosenKey = mutantKeys[Math.floor(Math.random() * mutantKeys.length)];
+                newMutants.push({
+                    id: nextId++,
+                    colorKey: chosenKey,
+                    hex: CONFIG.colors[chosenKey].hex
+                });
+            }
+
+            // Existing chocolates are PRESERVED! Mutants are appended.
+            state.chocolates = [...state.chocolates, ...newMutants];
+            shuffleArray(state.chocolates);
+
+            renderBoard();
+            updateUI();
+        }
+
+        function startPredationTimer() {
+            if (state.isPredating) return;
+
+            state.isPredating = true;
+            state.predationTimeLeft = 5;
+            dom.predationStatus.classList.remove('hidden');
+            dom.btnPredation.disabled = true;
+            dom.btnPredation.classList.add('opacity-50');
+
+            // Optional auto-predator simulation if user doesn't click enough
+            const autoPredatorInterval = setInterval(() => {
+                if (state.chocolates.length === 0) return;
+
+                // AI Predator prefers eating chocolates that stand out against boardColor!
+                const targetChoc = findMostVisibleChocolate();
+                if (targetChoc) {
+                    const el = dom.board.querySelector(`[data-id="${targetChoc.id}"]`);
+                    if (el) eatChocolate(targetChoc.id, el);
+                }
+            }, 600);
+
+            const timerInterval = setInterval(() => {
+                state.predationTimeLeft--;
+                if (state.predationTimeLeft <= 0) {
+                    clearInterval(timerInterval);
+                    clearInterval(autoPredatorInterval);
+                    state.isPredating = false;
+                    dom.predationStatus.classList.add('hidden');
+                    dom.btnPredation.disabled = false;
+                    dom.btnPredation.classList.remove('opacity-50');
+                }
+            }, 1000);
+        }
+
+        // Helper: Find chocolate with highest color contrast against background
+        function findMostVisibleChocolate() {
+            if (state.chocolates.length === 0) return null;
+
+            const bgRgb = hexToRgb(state.boardColor);
+            let highestDiff = -1;
+            let target = null;
+
+            state.chocolates.forEach(choc => {
+                const chocRgb = hexToRgb(choc.hex);
+                const diff = Math.abs(bgRgb.r - chocRgb.r) + Math.abs(bgRgb.g - chocRgb.g) + Math.abs(bgRgb.b - chocRgb.b);
+                if (diff > highestDiff) {
+                    highestDiff = diff;
+                    target = choc;
+                }
+            });
+
+            return target;
+        }
+
+        function runAutoStep() {
+            // 1. Auto predation (remove ~30-40% of stand-out chocolates)
+            const countToEat = Math.min(Math.floor(state.chocolates.length * 0.4), state.chocolates.length - 1);
+            for (let i = 0; i < countToEat; i++) {
+                const target = findMostVisibleChocolate();
+                if (target) {
+                    const idx = state.chocolates.findIndex(c => c.id === target.id);
+                    if (idx !== -1) state.chocolates.splice(idx, 1);
+                }
+            }
+
+            // 2. Reproduction (Doubling survivors)
+            reproduce();
+
+            // 3. Optional chance of mutation
+            if (Math.random() < 0.6) {
+                mutate();
+            }
+        }
+
+        function recordGenerationHistory() {
+            const counts = { red: 0, yellow: 0, green: 0, blue: 0, other: 0 };
+
+            state.chocolates.forEach(c => {
+                if (counts.hasOwnProperty(c.colorKey)) {
+                    counts[c.colorKey]++;
+                } else {
+                    counts.other++;
+                }
+            });
+
+            // Find dominant color
+            let maxCount = -1;
+            let dominant = '없음';
+            Object.keys(counts).forEach(key => {
+                if (counts[key] > maxCount) {
+                    maxCount = counts[key];
+                    dominant = CONFIG.colors[key] ? CONFIG.colors[key].name : '기타변이';
+                }
+            });
+
+            const record = {
+                gen: state.generation,
+                counts: counts,
+                total: state.chocolates.length,
+                dominant: dominant
+            };
+
+            // Replace or push record
+            const existingIdx = state.history.findIndex(h => h.gen === state.generation);
+            if (existingIdx !== -1) {
+                state.history[existingIdx] = record;
+            } else {
+                state.history.push(record);
+            }
+
+            updateTableUI();
+            updateChartUI();
+        }
+
+        function updateTableUI() {
+            dom.tableBody.innerHTML = '';
+
+            state.history.forEach(rec => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="py-2 px-1 font-bold text-slate-700">${rec.gen} 세대</td>
+                    <td class="py-2 px-1 text-red-600 font-medium">${rec.counts.red}개</td>
+                    <td class="py-2 px-1 text-yellow-600 font-medium">${rec.counts.yellow}개</td>
+                    <td class="py-2 px-1 text-emerald-600 font-medium">${rec.counts.green}개</td>
+                    <td class="py-2 px-1 text-blue-600 font-medium">${rec.counts.blue}개</td>
+                    <td class="py-2 px-1 text-purple-600 font-medium">${rec.counts.other}개</td>
+                    <td class="py-2 px-1 font-bold bg-slate-50 text-slate-800">${rec.dominant}</td>
+                `;
+                dom.tableBody.appendChild(tr);
+            });
+        }
+
+        function updateUI() {
+            dom.genBadge.textContent = `현재: ${state.generation} 세대`;
+            dom.totalCount.textContent = state.chocolates.length;
+        }
+
+        function initChart() {
+            const ctx = document.getElementById('generationChart').getContext('2d');
+            state.chartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: [],
+                    datasets: [
+                        { label: '빨간색', borderColor: CONFIG.colors.red.hex, backgroundColor: CONFIG.colors.red.hex, data: [], tension: 0.3 },
+                        { label: '노란색', borderColor: CONFIG.colors.yellow.hex, backgroundColor: CONFIG.colors.yellow.hex, data: [], tension: 0.3 },
+                        { label: '초록색', borderColor: CONFIG.colors.green.hex, backgroundColor: CONFIG.colors.green.hex, data: [], tension: 0.3 },
+                        { label: '파란색', borderColor: CONFIG.colors.blue.hex, backgroundColor: CONFIG.colors.blue.hex, data: [], tension: 0.3 },
+                        { label: '기타변이', borderColor: CONFIG.colors.purple.hex, backgroundColor: CONFIG.colors.purple.hex, data: [], tension: 0.3 }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 10, font: { size: 10 } } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, title: { display: true, text: '개체 수' } }
+                    }
+                }
+            });
+        }
+
+        function updateChartUI() {
+            if (!state.chartInstance) return;
+
+            const labels = state.history.map(h => `${h.gen}세대`);
+            const redData = state.history.map(h => h.counts.red);
+            const yellowData = state.history.map(h => h.counts.yellow);
+            const greenData = state.history.map(h => h.counts.green);
+            const blueData = state.history.map(h => h.counts.blue);
+            const otherData = state.history.map(h => h.counts.other);
+
+            state.chartInstance.data.labels = labels;
+            state.chartInstance.data.datasets[0].data = redData;
+            state.chartInstance.data.datasets[1].data = yellowData;
+            state.chartInstance.data.datasets[2].data = greenData;
+            state.chartInstance.data.datasets[3].data = blueData;
+            state.chartInstance.data.datasets[4].data = otherData;
+
+            state.chartInstance.update();
+        }
+
+        function setupEventListeners() {
+            // Background color buttons
+            document.querySelectorAll('.bg-color-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.bg-color-btn').forEach(b => b.classList.remove('ring-2', 'ring-amber-400', 'border-amber-500'));
+                    e.target.classList.add('ring-2', 'ring-amber-400', 'border-amber-500');
+                    state.boardColor = e.target.dataset.color;
+                    dom.customBgPicker.value = state.boardColor;
+                    renderBoard();
+                });
+            });
+
+            // Custom Background picker
+            dom.customBgPicker.addEventListener('input', (e) => {
+                state.boardColor = e.target.value;
+                renderBoard();
+            });
+
+            // Action Buttons
+            dom.btnPredation.addEventListener('click', startPredationTimer);
+            dom.btnReproduce.addEventListener('click', reproduce);
+            dom.btnMutate.addEventListener('click', mutate);
+            dom.btnAutoStep.addEventListener('click', runAutoStep);
+            dom.btnReset.addEventListener('click', initSimulation);
+
+            // Add Random Chocolate (Infinite count capability)
+            dom.btnAddRandom.addEventListener('click', () => {
+                const keys = ['red', 'yellow', 'green', 'blue', 'purple'];
+                const currentMaxId = state.chocolates.reduce((max, c) => Math.max(max, c.id), 0);
+                for (let i = 0; i < 5; i++) {
+                    const key = keys[Math.floor(Math.random() * keys.length)];
+                    state.chocolates.push({
+                        id: currentMaxId + i + 1,
+                        colorKey: key,
+                        hex: CONFIG.colors[key].hex
+                    });
+                }
+                renderBoard();
+            });
+
+            // Chart type toggle
+            dom.chartTypeLine.addEventListener('click', () => {
+                dom.chartTypeLine.className = 'px-2.5 py-1 bg-white text-slate-800 rounded-md shadow-sm';
+                dom.chartTypeBar.className = 'px-2.5 py-1 text-slate-500 hover:text-slate-800';
+                state.chartInstance.config.type = 'line';
+                state.chartInstance.update();
+            });
+            dom.chartTypeBar.addEventListener('click', () => {
+                dom.chartTypeBar.className = 'px-2.5 py-1 bg-white text-slate-800 rounded-md shadow-sm';
+                dom.chartTypeLine.className = 'px-2.5 py-1 text-slate-500 hover:text-slate-800';
+                state.chartInstance.config.type = 'bar';
+                state.chartInstance.update();
+            });
+
+            // Modal Toggles
+            dom.btnGuideModal.addEventListener('click', () => dom.modalGuide.classList.remove('hidden'));
+            dom.btnQuizModal.addEventListener('click', () => dom.modalQuiz.classList.remove('hidden'));
+
+            document.querySelectorAll('.btn-close-modal').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    dom.modalGuide.classList.add('hidden');
+                    dom.modalQuiz.classList.add('hidden');
+                });
+            });
+
+            // Quiz Submission
+            dom.btnSubmitQuiz.addEventListener('click', checkQuizAnswers);
+        }
+
+        function checkQuizAnswers() {
+            const q1 = document.querySelector('input[name="q1"]:checked')?.value;
+            const q2 = document.querySelector('input[name="q2"]:checked')?.value;
+            const q3 = document.querySelector('input[name="q3"]:checked')?.value;
+
+            if (!q1 || !q2 || !q3) {
+                alert('모든 퀴즈 문항의 정답을 선택해주세요.');
+                return;
+            }
+
+            let score = 0;
+            if (q1 === 'b') score++;
+            if (q2 === 'a') score++;
+            if (q3 === 'b') score++;
+
+            dom.quizResult.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-800', 'bg-rose-100', 'text-rose-800');
+
+            if (score === 3) {
+                dom.quizResult.classList.add('bg-emerald-100', 'text-emerald-800');
+                dom.quizResult.innerHTML = `🎉 축하합니다! 3/3 만점입니다! 자연선택 개념을 완벽하게 이해하셨습니다.`;
+                confetti({ particleCount: 50, spread: 70 });
+            } else {
+                dom.quizResult.classList.add('bg-rose-100', 'text-rose-800');
+                dom.quizResult.innerHTML = `총 3문제 중 ${score}문제를 맞추셨습니다. 개념 설명을 다시 확인해보세요!`;
+            }
+        }
+
+        // Utility: Shuffle Array
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // Utility: Hex to RGB
+        function hexToRgb(hex) {
+            let cleanHex = hex.replace('#', '');
+            if (cleanHex.length === 3) {
+                cleanHex = cleanHex.split('').map(c => c + c).join('');
+            }
+            const num = parseInt(cleanHex, 16);
+            return {
+                r: (num >> 16) & 255,
+                g: (num >> 8) & 255,
+                b: num & 255
+            };
+        }
+    </script>
+</body>
+</html>
